@@ -1,0 +1,178 @@
+###### This Application Is Used For Budgetting And Was Created Using FreeCodeCamp #######
+
+##Uploading application to web browser
+
+##required imports
+from flask import Flask, request
+
+app = Flask(__name__)
+
+class Category:
+    def __init__(self, name, ledger=None):
+        self.ledger = [] if ledger is None else ledger
+        self.name = name
+
+    def __str__(self):
+        title = self.name.center(30, "*") + "\n"
+        output = title
+        for item in self.ledger:
+            desc = item['description'][:23]
+            amt = f"{item['amount']:.2f}"
+            output = f"{desc:<23}{amt:>7}\n"
+
+        output += f"Total: {self.get_balance():.2f}"
+        return output
+
+    
+    def deposit(self, amount, description=""):
+        self.amount = amount
+        self.description = description
+        self.ledger.append({'amount': amount, 'description': description})
+
+
+    def withdraw(self, amount, description=""):
+        self.amount = amount
+        self.description = description
+        current_balance = sum(item['amount'] for item in self.ledger)
+        if self.check_funds(amount):
+            self.ledger.append({'amount': -amount, "description": description})
+            return True
+        else:
+            return False
+
+    
+    def get_balance(self):
+        current_balance = sum(item['amount'] for item in self.ledger)
+        return current_balance
+    
+
+    def transfer(self, amount, category):
+        if self.check_funds(amount):
+            self.withdraw(amount, f"Transfer to {category.name}")
+            category.deposit(amount, f"Transfer from {self.name}")
+            return True
+        else:
+            return False
+
+    def check_funds(self, amount):
+        current_balance = sum(item['amount'] for item in self.ledger)
+        return amount <= current_balance
+
+
+
+def create_spend_chart(categories):
+    total_spent = sum(-item['amount'] for category in categories for item in category.ledger if item['amount'] < 0)
+    percentages = []
+    for category in categories:
+        spent = sum(-item['amount'] for item in category.ledger if item ['amount'] < 0)
+        percentage = int((spent / total_spent) * 100) if total_spent != 0 else 0
+        percentage = (percentage // 10) * 10
+        percentages.append(percentage)
+
+    chart = "Percentage spent by category\n"
+    for i in range(100, -1, -10):
+        chart += f"{i:>3}| "
+        for percentage in percentages:
+            if percentage >= i:
+                chart += "o  "
+            else:
+                chart += "    "
+        chart += "\n"
+
+    chart += "    " + "-" * (len(categories) * 3 + 1) + " \n"
+
+    max_name_len = max(len(category.name) for category in categories)
+    for i in range(max_name_len):
+        chart += "     "
+        for category in categories:
+            if i < len(category.name):
+                chart += category.name[i] + "  "
+            else:
+                chart += "   "
+        if i != max_name_len - 1:
+            chart += "  \n"
+    return chart
+
+
+
+# ADDED FOR WEB APP
+@app.route("/", methods=["GET", "POST"])
+def home():
+
+    chart = ""
+
+    if request.method == "POST":
+
+        food_deposit = float(request.form["food_deposit"])
+        food_withdraw = float(request.form["food_withdraw"])
+
+        clothing_deposit = float(request.form["clothing_deposit"])
+        clothing_withdraw = float(request.form["clothing_withdraw"])
+
+        entertainment_deposit = float(request.form["entertainment_deposit"])
+        entertainment_withdraw = float(request.form["entertainment_withdraw"])
+
+        food = Category("Food")
+        clothing = Category("Clothing")
+        entertainment = Category("Entertainment")
+
+        food.deposit(food_deposit)
+        food.withdraw(food_withdraw)
+
+        clothing.deposit(clothing_deposit)
+        clothing.withdraw(clothing_withdraw)
+
+        entertainment.deposit(entertainment_deposit)
+        entertainment.withdraw(entertainment_withdraw)
+
+        categories = [food, clothing, entertainment]
+
+        chart = create_spend_chart(categories)
+
+    return f"""
+    <html>
+    <body style="font-family:Arial;padding:40px;">
+
+        <h1>Budget App</h1>
+
+        <form method="POST">
+
+            <h3>Food</h3>
+            Deposit:
+            <input name="food_deposit" value="1000"><br><br>
+
+            Withdraw:
+            <input name="food_withdraw" value="500"><br><br>
+
+            <h3>Clothing</h3>
+            Deposit:
+            <input name="clothing_deposit" value="500"><br><br>
+
+            Withdraw:
+            <input name="clothing_withdraw" value="200"><br><br>
+
+            <h3>Entertainment</h3>
+            Deposit:
+            <input name="entertainment_deposit" value="300"><br><br>
+
+            Withdraw:
+            <input name="entertainment_withdraw" value="100"><br><br>
+
+            <button type="submit">
+                Generate Chart
+            </button>
+
+        </form>
+
+        <pre>{chart}</pre>
+
+    </body>
+    </html>
+    """
+
+
+#Adding the port for web access
+
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=5001)
